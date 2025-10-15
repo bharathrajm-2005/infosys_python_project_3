@@ -1,44 +1,61 @@
-import cv2
+# Import necessary libraries
+import cv2  # OpenCV for camera and image processing
 import time
 import numpy as np
-import HandTrackingModule as htm
+import HandTrackingModule as htm  # Custom module for hand tracking
 import math
 from ctypes import cast, POINTER
 from comtypes import CLSCTX_ALL
-from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume  # For system volume control
 
-cap = cv2.VideoCapture(0)
-wCam, hCam = 640, 480
-cap.set(3, wCam)
-cap.set(4, hCam)
+# Initialize webcam
+cap = cv2.VideoCapture(0)  # 0 for default camera
+wCam, hCam = 640, 480  # Width and height of the camera frame
+cap.set(3, wCam)  # Set width
+cap.set(4, hCam)  # Set height
 
+# For FPS calculation
 pTime = 0
 
+# Initialize hand detector with detection confidence of 0.77
 detector = htm.handDetector(detectionCon=0.77)
 
+# Initialize system volume control
 devices = AudioUtilities.GetSpeakers()
 interface = devices.Activate(
     IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
 volume = cast(interface, POINTER(IAudioEndpointVolume))
-#volume.GetMute()
-#volume.GetMasterVolumeLevel()
+
+# Get volume range (typically -65.25 to 0.0 for 0-100% volume)
 volRange = volume.GetVolumeRange()
+minVol = volRange[0]  # Minimum volume (usually -65.25)
+maxVol = volRange[1]  # Maximum volume (usually 0.0)
 
-minVol = volRange[0]
-maxVol = volRange[1]
-vol = volPer = 0
-volBar = 350
+# Initialize volume variables
+vol = volPer = 0  # Current volume and percentage
+volBar = 350  # Initial position of volume bar (pixels from left)
 
+# Main loop for video capture and processing
 while True:
+    # Read frame from camera
     success, img = cap.read()
+    
+    # Find hands in the frame
     img = detector.findHands(img)
+    
+    # Get hand landmarks (21 points) if hand is detected
     lmList = detector.findPosition(img, draw=False)
+    
+    # If hand landmarks are detected
     if len(lmList) != 0:
-
-        # print(lmList[4], lmList[8])
+        # Get coordinates of thumb and index finger tips
         x1, y1 = lmList[4][1], lmList[4][2]
         x2, y2 = lmList[8][1], lmList[8][2]
+        
+        # Calculate the midpoint of the line between the two points
         cx, cy = (x1+x2)//2, (y1+y2)//2
+        
+        # Draw circles at the two points and a line between them
 
         cv2.circle(img, (x1, y1), 10, (255, 0, 255), cv2.FILLED)
         cv2.circle(img, (x2, y2), 10, (255, 0, 255), cv2.FILLED)
